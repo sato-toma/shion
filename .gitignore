@@ -1,1 +1,14 @@
 /.local/
+/tests/UnityProject/[Ll]ibrary/
+/tests/UnityProject/[Tt]emp/
+/tests/UnityProject/[Oo]bj/
+/tests/UnityProject/[Bb]uild/
+/tests/UnityProject/[Bb]uilds/
+/tests/UnityProject/[Ll]ogs/
+/tests/UnityProject/[Uu]ser[Ss]ettings/
+/tests/UnityProject/TestResults.xml
+/tests/UnityProject/Unity.log
+/tests/Core.Tests/bin/
+/tests/Core.Tests/obj/
+/tests/Core.Tests/Build/bin/
+/tests/Core.Tests/Build/obj/

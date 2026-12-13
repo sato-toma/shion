@@ -40,6 +40,26 @@ Small typo fixes and similarly trivial documentation edits do not need a separat
 - Run the smallest relevant test set first. Run the required CI-equivalent checks for the affected Unity version and host OS before marking the work complete.
 - Report checks that could not be run and the reason. Do not present an unrun check as passing.
 
+### Core API tests
+
+The Unity-independent Core API tests can run without the Unity Editor or a Unity license:
+
+```powershell
+dotnet test tests/Core.Tests/Shion.CityGML.Core.Tests.csproj --configuration Release
+```
+
+The standalone .NET projects target `net10.0` and use the .NET 10 LTS SDK. Unity compiles the shared Core source directly through its assembly definition; the standalone project does not define Unity's API compatibility level. GitHub Actions runs the API tests on pull requests and pushes to `main`, and verifies workflow dependencies against `.github/workflows/actions.lock`.
+
+When adding or changing workflow actions, install and run the lock tool, then commit the updated lockfile:
+
+```powershell
+gh extension install github/gh-actions-lock
+gh actions-lock
+gh actions-lock --verify
+```
+
+Dependabot checks GitHub Actions, NuGet, and .NET SDK dependencies weekly. If an action update leaves the lockfile out of sync, run `gh actions-lock` on that update before merging. Unity Editor-specific tests remain local and should be run using the instructions in `tests/UnityProject/README.md`.
+
 ## 4. Commit changes
 
 Write commit subjects in simple English that clearly state what changed. Prefer an action verb and avoid vague subjects such as `update`, `misc`, or `fix stuff`.

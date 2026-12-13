@@ -1,0 +1,9 @@
+{
+  "testables": [
+    "com.sato-toma.shion.citygml"
+  ],
+  "dependencies": {
+    "com.sato-toma.shion.citygml": "file:../../../src/GameEngines/Unity",
+    "com.unity.test-framework": "1.6.0"
+  }
+}
