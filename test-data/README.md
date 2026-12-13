@@ -17,13 +17,21 @@ The verified file is placed under `.local/test-data/citygml/`. The fetch script 
 ## Initial fixture observations
 
 - One approximately 1 km mesh of building data; the downloaded GML is about 640 KB.
-- XML root: `CityModel`.
-- 91 building features; all have a `gml:id`.
+- XML declaration: UTF-8; root: `core:CityModel` in the CityGML 2.0 namespace.
+- 91 `bldg:Building` features in the CityGML building 2.0 namespace; all have a `gml:id`.
 - Each feature has an LOD0 footprint and an LOD1 solid.
 - Every feature has `measuredHeight`, `usage`, and `yearOfConstruction` fields.
 - The coordinate reference identifier in the source is EPSG:6697.
 
 This fixture is suitable for validating acquisition, XML reading, feature IDs, and basic geometry selection. It is not representative of a large city and cannot establish production-scale import performance.
+
+## Initial Reader contract
+
+- Read building features from this CityGML 2.0 fixture.
+- Preserve `gml:id`, `measuredHeight`, `usage`, `yearOfConstruction`, and the source CRS identifier.
+- Require the caller to choose LOD0 or LOD1. If the requested LOD is unavailable, report it instead of silently choosing another.
+- Do not transform coordinates in the initial Reader; retain EPSG:6697 as source metadata.
+- Other feature types, CityGML versions, and CRS transformations are outside this first slice.
 
 ## Initial import-granularity needs
 

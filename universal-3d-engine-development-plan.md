@@ -221,11 +221,14 @@ universal-3d-engine/
 │   └── GameEngines/
 │       └── Unity/
 │           ├── Runtime/
+│           │   ├── Core/
+│           │   └── Readers/
 │           ├── Editor/
 │           ├── Tests/
 │           └── package.json
 ├── tests/
-│   └── Integration/
+│   ├── Integration/
+│   └── UnityProject/
 ├── scripts/
 │   └── fetch-citygml-fixture.ps1
 ├── test-data/
@@ -243,7 +246,7 @@ universal-3d-engine/
 └── README.md
 ```
 
-製品コードは責務別に`src/`へまとめる。単体テストは対応するモジュールの`Tests/`に置き、Unity固有のRuntime、Editor、テスト、Package Manager定義は`src/GameEngines/Unity/`内に置く。複数モジュールをまたぐ統合テストのみ`tests/Integration/`に置く。Godot、Unreal Engineの階層は実装を始める段階で追加し、空のプロジェクトを先行して作らない。
+初期のUnity向け配布単位は`src/GameEngines/Unity/`のUPMパッケージとし、コア処理はUnity APIを参照しない独立Assembly Definitionにする。ReaderやUnityアダプターのテストは同じパッケージ内の`Tests/`に置き、複数モジュールをまたぐ統合テストのみ`tests/Integration/`に置く。他エンジンで再利用する段階で、コアを別パッケージに分離する必要性を判断する。Godot、Unreal Engineの階層は実装を始める段階で追加し、空のプロジェクトを先行して作らない。
 
 ## 11. 段階的な開発ロードマップ
 
@@ -257,8 +260,8 @@ universal-3d-engine/
 - [ ] 一つの実運用規模データを選ぶ。
 - [x] 小サンプルのメッシュ、地物種別、LOD、地物ID、属性を確認し、初期の取り込み粒度を記録する。
 - [ ] 固定したUnity版・マシンで現行SDKと新実装候補の読み込み時間、初回表示時間、ピークメモリ、選択単位を計測する。
-- [ ] 必要な取り込み粒度（範囲、地物種別、LOD、個別地物）と、最低限保持する属性を定義する。
-- [ ] CityGMLの版、エンコーディング、CRS、データサイズを確認し、Reader候補を比較する。
+- [x] 最初のReader対象をCityGML 2.0の建物に限定し、ID・初期属性・LOD0/LOD1・CRSの扱いを記録する。
+- [ ] 空間範囲を含む必要な取り込み粒度を定義し、Reader候補を比較する。
 - [ ] Unity以外のGodot / Unreal Engine利用形態と言語・ランタイム制約を調査する。実装前に小さな共有コードの技術検証を行う。
 - [ ] 独立実装で改善すべき利用者課題と、対応範囲を文書化する。
 
@@ -270,8 +273,9 @@ universal-3d-engine/
 
 - [ ] `CONTRIBUTING.md`にブランチ、コミット、テスト、完了記録の手順を記載する。
 - [ ] `docs/templates/development-plan.md`を用意し、`.local/plans/`をGit管理対象外にする。
-- [ ] Unity Package Managerの最小パッケージとテスト用Unityプロジェクトを用意する。
-- [ ] 対応Unity Editor版とホストOSを固定し、GitHub Actionsで各環境のコンパイルを通す。
+- [x] Unity Package Managerの最小パッケージとテスト用Unityプロジェクトを用意する。
+- [x] 初期開発基準をUnity 6000.2.6f2、GitHub ActionsのWindows Server 2022 runnerとする（製品の対応保証ではない）。
+- [ ] 固定したUnity Editor版でGitHub Actionsのビルドを通す。
 - [ ] 代表OSで少なくとも一つのUnity EditMode／単体テストをCIで通す。
 - [x] CityGMLフィクスチャのオンデマンド取得方法を用意し、ライセンス・出所・整合性確認方法を記録する。
 - [ ] 利用者向けのセットアップ、入力データ条件、既知の制約をREADMEに記載する。
