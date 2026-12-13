@@ -48,7 +48,17 @@ The Unity-independent Core API tests can run without the Unity Editor or a Unity
 dotnet test tests/Core.Tests/Shion.CityGML.Core.Tests.csproj --configuration Release
 ```
 
-GitHub Actions runs this test project on pull requests and pushes to `main`. Unity Editor-specific tests remain local and should be run using the instructions in `tests/UnityProject/README.md`.
+The standalone .NET projects target `net10.0` and use the .NET 10 LTS SDK. Unity compiles the shared Core source directly through its assembly definition; the standalone project does not define Unity's API compatibility level. GitHub Actions runs the API tests on pull requests and pushes to `main`, and verifies workflow dependencies against `.github/workflows/actions.lock`.
+
+When adding or changing workflow actions, install and run the lock tool, then commit the updated lockfile:
+
+```powershell
+gh extension install github/gh-actions-lock
+gh actions-lock
+gh actions-lock --verify
+```
+
+Dependabot checks GitHub Actions, NuGet, and .NET SDK dependencies weekly. If an action update leaves the lockfile out of sync, run `gh actions-lock` on that update before merging. Unity Editor-specific tests remain local and should be run using the instructions in `tests/UnityProject/README.md`.
 
 ## 4. Commit changes
 

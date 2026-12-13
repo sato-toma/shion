@@ -1,3 +1,5 @@
+#nullable enable
+
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -53,7 +55,7 @@ namespace Shion.CityGML.Core
                 && Ordinate3.Equals(other.Ordinate3);
         }
 
-        public override bool Equals(object obj)
+        public override bool Equals(object? obj)
         {
             return obj is CityGmlCoordinate other && Equals(other);
         }
@@ -275,7 +277,7 @@ namespace Shion.CityGML.Core
                 throw new ArgumentOutOfRangeException(nameof(requestedLod), "The requested LOD is not supported.");
             }
 
-            CityGmlGeometry geometry;
+            CityGmlGeometry? geometry;
             if (!availableGeometry.TryGetValue(requestedLod, out geometry) || geometry == null)
             {
                 throw new UnsupportedCityGmlLodException(requestedLod);

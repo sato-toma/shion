@@ -13,7 +13,7 @@ namespace Shion.CityGML.Tests
             var references = typeof(CoreAssemblyMarker).Assembly.GetReferencedAssemblies();
 
             Assert.That(
-                references.Any(reference => reference.Name.StartsWith("UnityEngine", StringComparison.Ordinal)),
+                references.Any(reference => reference.Name?.StartsWith("UnityEngine", StringComparison.Ordinal) == true),
                 Is.False);
         }
     }

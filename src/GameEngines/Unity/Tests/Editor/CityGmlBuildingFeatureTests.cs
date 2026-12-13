@@ -48,7 +48,7 @@ namespace Shion.CityGML.Tests
                         { CityGmlLod.Lod0, CreateGeometry(0) }
                     }));
 
-            Assert.That(exception.RequestedLod, Is.EqualTo(CityGmlLod.Lod1));
+            Assert.That(exception?.RequestedLod, Is.EqualTo(CityGmlLod.Lod1));
         }
 
         [Test]
@@ -117,7 +117,7 @@ namespace Shion.CityGML.Tests
             var exception = Assert.Throws<ArgumentOutOfRangeException>(
                 () => new CityGmlCoordinate(0, double.NaN, 0));
 
-            Assert.That(exception.ParamName, Is.EqualTo("ordinate2"));
+            Assert.That(exception?.ParamName, Is.EqualTo("ordinate2"));
         }
 
         private static CityGmlBuildingAttributes CreateAttributes()
