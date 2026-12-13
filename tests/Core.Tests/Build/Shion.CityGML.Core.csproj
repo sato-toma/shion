@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>Shion.CityGML.Core</AssemblyName>
+    <RootNamespace>Shion.CityGML.Core</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../src/GameEngines/Unity/Runtime/Core/*.cs" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
