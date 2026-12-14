@@ -1,0 +1,16 @@
+{
+  "name": "Shion.CityGML.Reader",
+  "rootNamespace": "Shion.CityGML.Reader",
+  "references": [
+    "Shion.CityGML.Core"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": true
+}

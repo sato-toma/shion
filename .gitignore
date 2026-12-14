@@ -12,3 +12,5 @@
 /tests/Core.Tests/obj/
 /tests/Core.Tests/Build/bin/
 /tests/Core.Tests/Build/obj/
+/tests/Core.Tests/Build/Reader/bin/
+/tests/Core.Tests/Build/Reader/obj/
