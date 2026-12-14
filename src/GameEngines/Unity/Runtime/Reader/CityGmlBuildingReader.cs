@@ -57,6 +57,7 @@ namespace Shion.CityGML.Reader
             CheckSpatialMetadata(root, crs);
             CheckSpatialMetadata(boundedBy, crs);
             CheckSpatialMetadata(envelope, crs);
+            var envelopeHasDimension = (string?)envelope.Attribute("srsDimension") == "3";
 
             var features = new List<CityGmlBuildingFeature>();
             var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -70,6 +71,10 @@ namespace Shion.CityGML.Reader
                 if (!ids.Add(id))
                 {
                     throw new FormatException("Duplicate building ID: " + id + ".");
+                }
+                if (building.Elements(Building + "consistsOfBuildingPart").Any())
+                {
+                    throw new FormatException("Building parts are not supported: " + id + ".");
                 }
 
                 var height = OnlyElement(building, Building + "measuredHeight");
@@ -115,8 +120,8 @@ namespace Shion.CityGML.Reader
                     }
 
                     surfaces.Add(new CityGmlSurface(
-                        ReadRing(exterior),
-                        polygon.Elements(Gml + "interior").Select(ReadRing)));
+                        ReadRing(exterior, envelopeHasDimension),
+                        polygon.Elements(Gml + "interior").Select(ring => ReadRing(ring, envelopeHasDimension))));
                 }
 
                 var geometry = new CityGmlGeometry(surfaces);
@@ -127,9 +132,13 @@ namespace Shion.CityGML.Reader
             return features.AsReadOnly();
         }
 
-        private static CityGmlLinearRing ReadRing(XElement boundary)
+        private static CityGmlLinearRing ReadRing(XElement boundary, bool envelopeHasDimension)
         {
             var positions = OnlyChild(OnlyChild(boundary, Gml + "LinearRing"), Gml + "posList");
+            if (!envelopeHasDimension && !positions.AncestorsAndSelf().Any(e => (string?)e.Attribute("srsDimension") == "3"))
+            {
+                throw new FormatException("The coordinate dimension must be explicitly specified as three.");
+            }
             if (positions.HasElements)
             {
                 throw new FormatException("posList must contain only coordinate values.");

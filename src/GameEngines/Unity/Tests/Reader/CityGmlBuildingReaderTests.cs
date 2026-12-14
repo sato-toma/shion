@@ -61,6 +61,61 @@ namespace Shion.CityGML.Reader.Tests
             }
         }
 
+        [Test]
+        public void RejectsUnspecifiedDimensionEvenWhenTwoDimensionalValuesFormTriples()
+        {
+            var xml = Document(Lod0)
+                .Replace(" srsDimension='3'", "")
+                .Replace("1 2 3  4 2 3  4 5 3  1 2 3", "0 0 0 1 1 1 1 0 0 0 0 0");
+            using (var stream = Input(xml))
+            {
+                var error = Assert.Throws<FormatException>(
+                    () => new CityGmlBuildingReader().Read(stream, CityGmlLod.Lod0));
+                Assert.That(error?.Message, Does.Contain("dimension"));
+            }
+        }
+
+        [TestCase("posList")]
+        [TestCase("MultiSurface")]
+        public void AcceptsExplicitGeometryDimensionWithoutEnvelopeDimension(string element)
+        {
+            var xml = Document(Lod0)
+                .Replace(" srsDimension='3'", "")
+                .Replace("<gml:" + element + ">", "<gml:" + element + " srsDimension='3'>");
+            using (var stream = Input(xml))
+            {
+                Assert.That(new CityGmlBuildingReader().Read(stream, CityGmlLod.Lod0).Count, Is.EqualTo(1));
+            }
+        }
+
+        [Test]
+        public void RequiresDimensionForEachRing()
+        {
+            var xml = Document(Lod0).Replace(" srsDimension='3'", "");
+            var index = xml.IndexOf("<gml:posList>", StringComparison.Ordinal);
+            xml = xml.Insert(index + "<gml:posList".Length, " srsDimension='3'");
+            using (var stream = Input(xml))
+            {
+                Assert.Throws<FormatException>(() => new CityGmlBuildingReader().Read(stream, CityGmlLod.Lod0));
+            }
+        }
+
+        [TestCase("<bldg:BuildingPart gml:id='part-1'/>")]
+        [TestCase("href")]
+        public void RejectsBuildingPartsEvenWhenParentHasGeometry(string part)
+        {
+            var property = part == "href"
+                ? "<bldg:consistsOfBuildingPart xmlns:xlink='http://www.w3.org/1999/xlink' xlink:href='#part-1'/>"
+                : "<bldg:consistsOfBuildingPart>" + part + "</bldg:consistsOfBuildingPart>";
+            var xml = Document(Lod0).Replace("</bldg:Building>", property + "</bldg:Building>");
+            using (var stream = Input(xml))
+            {
+                var error = Assert.Throws<FormatException>(
+                    () => new CityGmlBuildingReader().Read(stream, CityGmlLod.Lod0));
+                Assert.That(error?.Message, Does.Contain("building-1"));
+            }
+        }
+
         [TestCase("missing-id")]
         [TestCase("unsupported-geometry")]
         [TestCase("xlink")]
