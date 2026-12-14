@@ -1,41 +1,101 @@
 # CityGML test fixture
 
-The fixture is downloaded on demand and is not stored in Git. From the repository root, run in Windows PowerShell:
+A fixture is a sample file used for testing. This file is not stored in Git.
+To download it, run this command from the repository root in Windows PowerShell:
 
 ```powershell
 .\scripts\fetch-citygml-fixture.ps1
 ```
 
-On Linux or macOS, run the script with PowerShell 7:
+On Linux or macOS, use PowerShell 7:
 
 ```powershell
 pwsh -File scripts/fetch-citygml-fixture.ps1
 ```
 
-The verified file is placed under `.local/test-data/citygml/`. The fetch script records its source, usage terms, attribution, and whether the file is modified.
+The script checks the file and saves it in `.local/test-data/citygml/`.
+The script also records where the file comes from, its terms of use, the
+required credit, and whether the file was changed.
 
-## Initial fixture observations
+## About the sample
 
-- One approximately 1 km mesh of building data; the downloaded GML is about 640 KB.
-- XML declaration: UTF-8; root: `core:CityModel` in the CityGML 2.0 namespace.
-- 91 `bldg:Building` features in the CityGML building 2.0 namespace; all have a `gml:id`.
-- Each feature has an LOD0 footprint and an LOD1 solid.
-- Every feature has `measuredHeight`, `usage`, and `yearOfConstruction` fields.
-- The coordinate reference identifier in the source is EPSG:6697.
+- The file covers one area of about 1 km and is about 640 KB.
+- It uses UTF-8 and CityGML 2.0. Its root XML element is `core:CityModel`.
+- It has 91 `bldg:Building` elements. Each building has a `gml:id`.
+- Each building has an LOD0 footprint and an LOD1 solid shape.
+- Each building has `measuredHeight`, `usage`, and `yearOfConstruction` fields.
+- The source coordinate reference system (CRS) is EPSG:6697.
 
-This fixture is suitable for validating acquisition, XML reading, feature IDs, and basic geometry selection. It is not representative of a large city and cannot establish production-scale import performance.
+This sample can test the download, XML reading, building IDs, and basic shape
+selection. It is too small to measure import performance for a large city.
 
-## Initial Reader contract
+## What the Reader does
 
-- Read building features from this CityGML 2.0 fixture.
-- Preserve `gml:id`, `measuredHeight`, `usage`, `yearOfConstruction`, and the source CRS identifier.
-- Require the caller to choose LOD0 or LOD1. If the requested LOD is unavailable, report it instead of silently choosing another.
-- Do not transform coordinates in the initial Reader; retain EPSG:6697 as source metadata.
-- Other feature types, CityGML versions, and CRS transformations are outside this first slice.
+- Reads buildings from this CityGML 2.0 sample.
+- Keeps each building's ID, height, usage, construction year, and source CRS.
+- Requires a choice of LOD0 or LOD1. If that LOD is missing, it reports an error.
+- Keeps the original coordinates without changing them.
+- Does not support other feature types, other CityGML versions, or CRS conversion.
 
-## Initial import-granularity needs
+## How to use the Reader
 
-- Select at least a spatial mesh and feature type.
-- Select an available LOD without discarding the source feature ID.
-- Keep logical feature identity and attributes separate from render-mesh batching.
-- Measure import performance separately with a larger representative dataset.
+Open the file as a stream and choose a `CityGmlLod`. Close the stream after
+reading it:
+
+```csharp
+using System.IO;
+using Shion.CityGML.Core;
+using Shion.CityGML.Reader;
+
+using (var stream = File.OpenRead(path))
+{
+    var buildings = new CityGmlBuildingReader().Read(stream, CityGmlLod.Lod1);
+}
+```
+
+The Reader keeps the CRS identifier and coordinate order from the file. It
+does not convert the coordinates for Unity. It loads the whole XML file before
+returning the results.
+
+## Reader limits
+
+The Reader supports a CityGML 2.0 `CityModel` with building members and one
+`gml:boundedBy/gml:Envelope` that gives the source CRS. It uses that CRS as
+the default for the shapes.
+
+- LOD0 must use `MultiSurface`. LOD1 must use a `Solid` with an exterior
+  `CompositeSurface`.
+- Each surface must contain an inline polygon. Its rings must use
+  three-dimensional `posList` coordinates.
+- Different CRS or dimension values, XLinks, other shape types, and other city
+  object types are not supported.
+- Only the chosen LOD is read. The Reader keeps the required ID, usage,
+  construction year, and height with its unit. It ignores other building
+  properties.
+- DTDs and external entities are not allowed.
+
+Invalid or unsupported input causes an error; the Reader does not return
+partial results. If the chosen LOD is missing, it throws an
+`UnsupportedCityGmlLodException`.
+
+## Test with the sample
+
+The sample tests are skipped unless the checked file exists and you give its
+path. First run the download script, then run:
+
+```powershell
+$env:SHION_CITYGML_FIXTURE = (Resolve-Path ".local\test-data\citygml\50352795_bldg_6697_op.gml").Path
+dotnet test tests\Core.Tests\Shion.CityGML.Core.Tests.csproj --configuration Release
+```
+
+To run the Unity EditMode tests, set the same environment variable before
+starting Unity. See the [Unity test instructions](../tests/UnityProject/README.md).
+CI does not download the sample. It runs separate Reader API tests with small
+test inputs.
+
+## Future import needs
+
+- Choose an area and a feature type.
+- Choose an available LOD and keep the original feature ID.
+- Keep feature IDs and attributes separate from render-mesh batching.
+- Measure import performance with a larger, more representative dataset.

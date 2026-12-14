@@ -16,6 +16,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="Build/Shion.CityGML.Core.csproj" />
+    <ProjectReference Include="Build/Reader/Shion.CityGML.Reader.csproj" />
     <Compile Include="../../src/GameEngines/Unity/Tests/Editor/*.cs" Link="CoreTests/%(Filename)%(Extension)" />
+    <Compile Include="../../src/GameEngines/Unity/Tests/Reader/*.cs" Link="ReaderTests/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
