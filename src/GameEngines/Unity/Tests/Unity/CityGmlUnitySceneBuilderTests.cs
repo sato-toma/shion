@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using Shion.CityGML.Core;
 using Shion.CityGML.Reader;
@@ -110,6 +111,27 @@ namespace Shion.CityGML.Unity.Tests
                 () => CityGmlUnitySceneBuilder.Create(new[] { feature, other }));
         }
 
+        [Test]
+        public void CreatesOnlyBuildingsIntersectingSourceRange()
+        {
+            var inside = Feature("inside", "411", 2013, Coordinates());
+            var outside = Feature("outside", "411", 2013, Coordinates(100));
+            var crossing = Feature("crossing", "411", 2013, Coordinates(-0.5));
+
+            var selected = CityGmlBuildingSelection.Select(
+                new[] { inside, crossing, outside },
+                CityGmlLod.Lod1,
+                new CityGmlSourceBounds(0.5, 2, 0.5, 4));
+            var root = CityGmlUnitySceneBuilder.Create(selected);
+            createdObjects.Add(root);
+            TrackBuildingAssets(root);
+
+            Assert.That(root.transform.childCount, Is.EqualTo(2));
+            Assert.That(root.transform.GetChild(0).name, Is.EqualTo("inside"));
+            Assert.That(root.transform.GetChild(1).name, Is.EqualTo("crossing"));
+            Assert.That(root.transform.GetChild(0).GetComponent<CityGmlBuildingMetadata>().Usage, Is.EqualTo("411"));
+        }
+
         [TestCase(CityGmlLod.Lod0, 91)]
         [TestCase(CityGmlLod.Lod1, 91)]
         public void ImportsRealFixtureWhenConfigured(CityGmlLod lod, int expectedCount)
@@ -136,6 +158,55 @@ namespace Shion.CityGML.Unity.Tests
             Assert.That(first.name, Is.EqualTo(buildings[0].FeatureId));
             Assert.That(first.GetComponent<CityGmlBuildingMetadata>().Lod, Is.EqualTo(lod));
             Assert.That(first.GetComponent<MeshFilter>().sharedMesh.triangles.Length, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void RealFixtureRangeImportMatchesIndependentBoundsSelection()
+        {
+            var path = Environment.GetEnvironmentVariable("SHION_CITYGML_FIXTURE");
+            if (string.IsNullOrEmpty(path))
+            {
+                Assert.Ignore("Set SHION_CITYGML_FIXTURE to run the local fixture test.");
+                return;
+            }
+
+            IReadOnlyList<CityGmlBuildingFeature> buildings;
+            using (var stream = File.OpenRead(path))
+            {
+                buildings = new CityGmlBuildingReader().Read(stream, CityGmlLod.Lod1);
+            }
+            var bounds = CityGmlBuildingSelection.GetBounds(buildings[0].Geometry);
+            var expected = buildings.Where(building =>
+                CityGmlBuildingSelection.GetBounds(building.Geometry).Intersects(bounds)).Select(building => building.FeatureId).ToArray();
+
+            var root = CityGmlUnitySceneBuilder.Import(path, CityGmlLod.Lod1, bounds);
+            createdObjects.Add(root);
+            TrackBuildingAssets(root);
+
+            Assert.That(root.transform.Cast<Transform>().Select(child => child.name), Is.EqualTo(expected));
+            Assert.That(expected, Is.Not.Empty);
+            Assert.That(expected.Length, Is.LessThan(buildings.Count));
+        }
+
+        [Test]
+        public void RealFixtureRangeImportFailsWithoutCreatingObjectsWhenNothingMatches()
+        {
+            var path = Environment.GetEnvironmentVariable("SHION_CITYGML_FIXTURE");
+            if (string.IsNullOrEmpty(path))
+            {
+                Assert.Ignore("Set SHION_CITYGML_FIXTURE to run the local fixture test.");
+                return;
+            }
+            var existing = UnityEngine.Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+            Assert.Throws<InvalidOperationException>(
+                () => CityGmlUnitySceneBuilder.Import(
+                    path,
+                    CityGmlLod.Lod1,
+                    new CityGmlSourceBounds(0, 1, 0, 1)));
+
+            var after = UnityEngine.Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            Assert.That(after.Length, Is.EqualTo(existing.Length));
         }
 
         private void TrackBuildingAssets(GameObject root)
@@ -189,16 +260,16 @@ namespace Shion.CityGML.Unity.Tests
                 new Dictionary<CityGmlLod, CityGmlGeometry> { { CityGmlLod.Lod1, geometry } });
         }
 
-        private static CityGmlCoordinate[] Coordinates()
+        private static CityGmlCoordinate[] Coordinates(double offset = 0)
         {
             return new[]
             {
-                new CityGmlCoordinate(1, 2, 0),
-                new CityGmlCoordinate(1, 4, 0),
-                new CityGmlCoordinate(2, 4, 0),
-                new CityGmlCoordinate(1.5, 3, 0),
-                new CityGmlCoordinate(2, 2, 0),
-                new CityGmlCoordinate(1, 2, 0)
+                new CityGmlCoordinate(offset + 1, 2, 0),
+                new CityGmlCoordinate(offset + 1, 4, 0),
+                new CityGmlCoordinate(offset + 2, 4, 0),
+                new CityGmlCoordinate(offset + 1.5, 3, 0),
+                new CityGmlCoordinate(offset + 2, 2, 0),
+                new CityGmlCoordinate(offset + 1, 2, 0)
             };
         }
     }

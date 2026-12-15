@@ -30,3 +30,8 @@ ordinates use a visual scale of 100,000, while height is kept in its source
 units. This is a display mapping, not a CRS transformation. Interior rings,
 degenerate polygons, mixed CRS/LOD sets, and other unsupported geometry stop the
 whole import with an error. No partial objects are left in the scene.
+
+To select a subset, turn on **Use source-coordinate range** and enter inclusive
+minimum/maximum values for source ordinates 1 and 2. Whole buildings are
+included when their selected-LOD bounds intersect the range. The coordinates
+are not reprojected, and geometry is not clipped.
