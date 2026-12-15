@@ -13,6 +13,11 @@ namespace Shion.CityGML.Editor
     {
         private string filePath = string.Empty;
         private CityGmlLod lod = CityGmlLod.Lod1;
+        private bool useSourceRange;
+        private double minOrdinate1;
+        private double maxOrdinate1;
+        private double minOrdinate2;
+        private double maxOrdinate2;
         private string status = "Choose a local CityGML file and an LOD.";
 
         [MenuItem("Window/Shion/CityGML Preview")]
@@ -37,6 +42,17 @@ namespace Shion.CityGML.Editor
                 }
             }
             lod = (CityGmlLod)EditorGUILayout.EnumPopup("LOD", lod);
+            useSourceRange = EditorGUILayout.Toggle("Use source-coordinate range", useSourceRange);
+            if (useSourceRange)
+            {
+                EditorGUILayout.HelpBox(
+                    "Inclusive bounds in the file's source ordinate order. No CRS conversion or geometry clipping is performed.",
+                    MessageType.None);
+                minOrdinate1 = EditorGUILayout.DoubleField("Min ordinate 1", minOrdinate1);
+                maxOrdinate1 = EditorGUILayout.DoubleField("Max ordinate 1", maxOrdinate1);
+                minOrdinate2 = EditorGUILayout.DoubleField("Min ordinate 2", minOrdinate2);
+                maxOrdinate2 = EditorGUILayout.DoubleField("Max ordinate 2", maxOrdinate2);
+            }
             EditorGUILayout.Space();
 
             using (new EditorGUI.DisabledScope(string.IsNullOrWhiteSpace(filePath)))
@@ -59,7 +75,10 @@ namespace Shion.CityGML.Editor
         {
             try
             {
-                var root = CityGmlUnitySceneBuilder.Import(Path.GetFullPath(filePath), lod);
+                CityGmlSourceBounds? range = useSourceRange
+                    ? new CityGmlSourceBounds(minOrdinate1, maxOrdinate1, minOrdinate2, maxOrdinate2)
+                    : null;
+                var root = CityGmlUnitySceneBuilder.Import(Path.GetFullPath(filePath), lod, range);
                 Undo.RegisterCreatedObjectUndo(root, "Import CityGML");
                 Selection.activeGameObject = root;
                 status = "Imported " + root.transform.childCount + " buildings from " + Path.GetFileName(filePath) + ".";

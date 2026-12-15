@@ -19,6 +19,16 @@ namespace Shion.CityGML.Unity
             float horizontalScale = DefaultHorizontalScale,
             Transform? parent = null)
         {
+            return Import(path, lod, null, horizontalScale, parent);
+        }
+
+        public static GameObject Import(
+            string path,
+            CityGmlLod lod,
+            CityGmlSourceBounds? sourceBounds,
+            float horizontalScale = DefaultHorizontalScale,
+            Transform? parent = null)
+        {
             if (string.IsNullOrWhiteSpace(path))
             {
                 throw new ArgumentException("A CityGML path is required.", nameof(path));
@@ -36,6 +46,14 @@ namespace Shion.CityGML.Unity
             using (var stream = File.OpenRead(path))
             {
                 buildings = new CityGmlBuildingReader().Read(stream, lod);
+            }
+            if (sourceBounds.HasValue)
+            {
+                buildings = CityGmlBuildingSelection.Select(buildings, lod, sourceBounds.Value);
+                if (buildings.Count == 0)
+                {
+                    throw new InvalidOperationException("No buildings match the selected source range.");
+                }
             }
 
             return Create(buildings, horizontalScale, parent);

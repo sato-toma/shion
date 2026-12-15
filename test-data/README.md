@@ -63,6 +63,23 @@ preview changes only the display position and scale; it does not reproject the
 CRS. Each generated building has a `CityGmlBuildingMetadata` component with the
 source feature data.
 
+## Select a source-coordinate range
+
+The preview window can import only buildings whose selected-LOD 2D bounds
+intersect an axis-aligned range. Turn on **Use source-coordinate range** and
+enter minimum/maximum values for ordinate 1 and ordinate 2 in the file's source
+coordinate order.
+
+The range uses the original CRS values. It does not convert coordinates or
+infer axis names such as latitude and longitude. The minimum and maximum
+values are included. A building is selected as a whole when its bounds touch
+or overlap the range; its geometry is not clipped. The Reader still scans the
+complete CityGML file.
+
+If no building matches, the import fails and creates no scene objects. The
+result preserves each selected building's source ID and attributes. Future
+work may add map, 3D-volume, polygon, and semantic selection.
+
 ## Reader limits
 
 The Reader supports a CityGML 2.0 `CityModel` with building members and one
