@@ -13,3 +13,20 @@ The tests cover the Core and Reader APIs, including the Core assembly's
 independence from UnityEngine. To include the local CityGML fixture tests,
 follow the fixture setup in `test-data/README.md` and set
 `SHION_CITYGML_FIXTURE` in the same PowerShell session before running Unity.
+
+## Preview a CityGML file
+
+1. Open **Window > Shion > CityGML Preview** in Unity.
+2. Choose a local `.gml` file and select LOD0 or LOD1.
+3. Select **Import into Scene**.
+
+The importer creates one GameObject per building. Select a building and inspect
+its `CityGmlBuildingMetadata` component for the source ID, CRS, LOD, height,
+usage, and construction year. The scene import shows all buildings in the
+chosen file because spatial selection is a later feature.
+
+Coordinates are moved near the scene origin for display. Horizontal source
+ordinates use a visual scale of 100,000, while height is kept in its source
+units. This is a display mapping, not a CRS transformation. Interior rings,
+degenerate polygons, mixed CRS/LOD sets, and other unsupported geometry stop the
+whole import with an error. No partial objects are left in the scene.

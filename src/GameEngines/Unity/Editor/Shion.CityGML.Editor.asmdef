@@ -1,0 +1,19 @@
+{
+  "name": "Shion.CityGML.Editor",
+  "rootNamespace": "Shion.CityGML.Editor",
+  "references": [
+    "Shion.CityGML.Core",
+    "Shion.CityGML.Unity"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "optionalUnityReferences": []
+}

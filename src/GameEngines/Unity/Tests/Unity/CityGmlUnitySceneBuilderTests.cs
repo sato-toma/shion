@@ -1,0 +1,205 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using NUnit.Framework;
+using Shion.CityGML.Core;
+using Shion.CityGML.Reader;
+using UnityEngine;
+
+namespace Shion.CityGML.Unity.Tests
+{
+    public sealed class CityGmlUnitySceneBuilderTests
+    {
+        private readonly List<UnityEngine.Object> createdObjects = new List<UnityEngine.Object>();
+
+        [TearDown]
+        public void TearDown()
+        {
+            for (var index = createdObjects.Count - 1; index >= 0; index--)
+            {
+                if (createdObjects[index] != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(createdObjects[index]);
+                }
+            }
+            createdObjects.Clear();
+        }
+
+        [Test]
+        public void CreatesMeshAndMetadataFromFeature()
+        {
+            var feature = Feature("building-1", "411", 2013, Coordinates());
+            var root = CityGmlUnitySceneBuilder.Create(new[] { feature }, 1000);
+            createdObjects.Add(root);
+            TrackBuildingAssets(root);
+
+            Assert.That(root.transform.childCount, Is.EqualTo(1));
+            var building = root.transform.GetChild(0).gameObject;
+            Assert.That(building.name, Is.EqualTo("building-1"));
+            var metadata = building.GetComponent<CityGmlBuildingMetadata>();
+            Assert.That(metadata, Is.Not.Null);
+            Assert.That(metadata.FeatureId, Is.EqualTo("building-1"));
+            Assert.That(metadata.SourceCrs, Is.EqualTo("EPSG:6697"));
+            Assert.That(metadata.Lod, Is.EqualTo(CityGmlLod.Lod1));
+            Assert.That(metadata.MeasuredHeight, Is.EqualTo(4.5));
+            Assert.That(metadata.MeasuredHeightUnit, Is.EqualTo("m"));
+            Assert.That(metadata.Usage, Is.EqualTo("411"));
+            Assert.That(metadata.YearOfConstruction, Is.EqualTo(2013));
+
+            var mesh = building.GetComponent<MeshFilter>().sharedMesh;
+            Assert.That(mesh.vertexCount, Is.EqualTo(5));
+            Assert.That(mesh.triangles.Length, Is.EqualTo(9));
+            Assert.That(mesh.vertices[0], Is.EqualTo(Vector3.zero));
+            Assert.That(mesh.vertices[2].x, Is.EqualTo(2000).Within(0.001));
+            Assert.That(mesh.vertices[2].z, Is.EqualTo(1000).Within(0.001));
+            var material = building.GetComponent<MeshRenderer>().sharedMaterial;
+            Assert.That(material, Is.Not.Null);
+            Assert.That(material.doubleSidedGI, Is.True);
+            var triangleNormal = Vector3.Cross(
+                mesh.vertices[mesh.triangles[1]] - mesh.vertices[mesh.triangles[0]],
+                mesh.vertices[mesh.triangles[2]] - mesh.vertices[mesh.triangles[0]]);
+            Assert.That(triangleNormal.y, Is.LessThan(0));
+        }
+
+        [Test]
+        public void CreatesNoObjectsWhenLaterFeatureCannotBeConverted()
+        {
+            var valid = Feature("valid", "411", 2013, Coordinates());
+            var invalid = FeatureWithInteriorRing();
+            var existing = UnityEngine.Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+            Assert.Throws<NotSupportedException>(
+                () => CityGmlUnitySceneBuilder.Create(new[] { valid, invalid }));
+
+            var after = UnityEngine.Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            Assert.That(after.Length, Is.EqualTo(existing.Length));
+        }
+
+        [Test]
+        public void RejectsDegenerateSurface()
+        {
+            var coordinates = new[]
+            {
+                new CityGmlCoordinate(1, 2, 0),
+                new CityGmlCoordinate(1, 3, 0),
+                new CityGmlCoordinate(1, 4, 0),
+                new CityGmlCoordinate(1, 2, 0)
+            };
+            Assert.Throws<InvalidOperationException>(
+                () => CityGmlUnitySceneBuilder.Create(new[] { Feature("degenerate", "411", 2013, coordinates) }));
+        }
+
+        [Test]
+        public void RejectsMixedLodOrCrs()
+        {
+            var feature = Feature("same-source", "411", 2013, Coordinates());
+            var otherLodGeometry = new Dictionary<CityGmlLod, CityGmlGeometry>
+            {
+                { CityGmlLod.Lod0, feature.Geometry }
+            };
+            var other = CityGmlBuildingFeature.SelectLod(
+                "other",
+                feature.Attributes,
+                "EPSG:6697",
+                CityGmlLod.Lod0,
+                otherLodGeometry);
+
+            Assert.Throws<ArgumentException>(
+                () => CityGmlUnitySceneBuilder.Create(new[] { feature, other }));
+        }
+
+        [TestCase(CityGmlLod.Lod0, 91)]
+        [TestCase(CityGmlLod.Lod1, 91)]
+        public void ImportsRealFixtureWhenConfigured(CityGmlLod lod, int expectedCount)
+        {
+            var path = Environment.GetEnvironmentVariable("SHION_CITYGML_FIXTURE");
+            if (string.IsNullOrEmpty(path))
+            {
+                Assert.Ignore("Set SHION_CITYGML_FIXTURE to run the local fixture test.");
+                return;
+            }
+
+            IReadOnlyList<CityGmlBuildingFeature> buildings;
+            using (var stream = File.OpenRead(path))
+            {
+                buildings = new CityGmlBuildingReader().Read(stream, lod);
+            }
+
+            var root = CityGmlUnitySceneBuilder.Create(buildings);
+            createdObjects.Add(root);
+            TrackBuildingAssets(root);
+
+            Assert.That(root.transform.childCount, Is.EqualTo(expectedCount));
+            var first = root.transform.GetChild(0);
+            Assert.That(first.name, Is.EqualTo(buildings[0].FeatureId));
+            Assert.That(first.GetComponent<CityGmlBuildingMetadata>().Lod, Is.EqualTo(lod));
+            Assert.That(first.GetComponent<MeshFilter>().sharedMesh.triangles.Length, Is.GreaterThan(0));
+        }
+
+        private void TrackBuildingAssets(GameObject root)
+        {
+            createdObjects.Add(root.GetComponentInChildren<MeshRenderer>().sharedMaterial);
+            foreach (var filter in root.GetComponentsInChildren<MeshFilter>())
+            {
+                createdObjects.Add(filter.sharedMesh);
+            }
+        }
+
+        private static CityGmlBuildingFeature Feature(
+            string id,
+            string usage,
+            int year,
+            IReadOnlyList<CityGmlCoordinate> coordinates)
+        {
+            var geometry = new CityGmlGeometry(new[]
+            {
+                new CityGmlSurface(
+                    new CityGmlLinearRing(coordinates),
+                    Array.Empty<CityGmlLinearRing>())
+            });
+            return CityGmlBuildingFeature.SelectLod(
+                id,
+                new CityGmlBuildingAttributes(4.5, "m", usage, year),
+                "EPSG:6697",
+                CityGmlLod.Lod1,
+                new Dictionary<CityGmlLod, CityGmlGeometry> { { CityGmlLod.Lod1, geometry } });
+        }
+
+        private static CityGmlBuildingFeature FeatureWithInteriorRing()
+        {
+            var exterior = new CityGmlLinearRing(Coordinates());
+            var interior = new CityGmlLinearRing(new[]
+            {
+                new CityGmlCoordinate(0.25, 0.25, 0),
+                new CityGmlCoordinate(0.5, 0.25, 0),
+                new CityGmlCoordinate(0.5, 0.5, 0),
+                new CityGmlCoordinate(0.25, 0.25, 0)
+            });
+            var geometry = new CityGmlGeometry(new[]
+            {
+                new CityGmlSurface(exterior, new[] { interior })
+            });
+            return CityGmlBuildingFeature.SelectLod(
+                "invalid",
+                new CityGmlBuildingAttributes(4.5, "m", "411", 2013),
+                "EPSG:6697",
+                CityGmlLod.Lod1,
+                new Dictionary<CityGmlLod, CityGmlGeometry> { { CityGmlLod.Lod1, geometry } });
+        }
+
+        private static CityGmlCoordinate[] Coordinates()
+        {
+            return new[]
+            {
+                new CityGmlCoordinate(1, 2, 0),
+                new CityGmlCoordinate(1, 4, 0),
+                new CityGmlCoordinate(2, 4, 0),
+                new CityGmlCoordinate(1.5, 3, 0),
+                new CityGmlCoordinate(2, 2, 0),
+                new CityGmlCoordinate(1, 2, 0)
+            };
+        }
+    }
+}
