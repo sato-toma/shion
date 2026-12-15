@@ -57,6 +57,12 @@ The Reader keeps the CRS identifier and coordinate order from the file. It
 does not convert the coordinates for Unity. It loads the whole XML file before
 returning the results.
 
+For a local Unity preview, open **Window > Shion > CityGML Preview**, choose
+the downloaded `.gml` file and an LOD, and select **Import into Scene**. The
+preview changes only the display position and scale; it does not reproject the
+CRS. Each generated building has a `CityGmlBuildingMetadata` component with the
+source feature data.
+
 ## Reader limits
 
 The Reader supports a CityGML 2.0 `CityModel` with building members and one

@@ -1,0 +1,24 @@
+{
+  "name": "Shion.CityGML.Unity.Tests",
+  "rootNamespace": "Shion.CityGML.Unity.Tests",
+  "references": [
+    "Shion.CityGML.Core",
+    "Shion.CityGML.Reader",
+    "Shion.CityGML.Unity"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}
