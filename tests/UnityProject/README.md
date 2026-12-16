@@ -31,6 +31,11 @@ units. This is a display mapping, not a CRS transformation. Interior rings,
 degenerate polygons, mixed CRS/LOD sets, and other unsupported geometry stop the
 whole import with an error. No partial objects are left in the scene.
 
+The Editor import creates one building per UI update. A progress bar shows
+completed and total buildings and can cancel the operation. Cancellation or a
+building failure removes the generated root, meshes, and material instead of
+leaving a partial import that looks complete.
+
 To select a subset, turn on **Use source-coordinate range** and enter inclusive
 minimum/maximum values for source ordinates 1 and 2. Whole buildings are
 included when their selected-LOD bounds intersect the range. The coordinates

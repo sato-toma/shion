@@ -132,6 +132,85 @@ namespace Shion.CityGML.Unity.Tests
             Assert.That(root.transform.GetChild(0).GetComponent<CityGmlBuildingMetadata>().Usage, Is.EqualTo("411"));
         }
 
+        [Test]
+        public void ProgressiveImportReportsCompletionAndKeepsAllBuildings()
+        {
+            var session = new CityGmlUnityImportSession(new[]
+            {
+                Feature("first", "411", 2013, Coordinates()),
+                Feature("second", "411", 2013, Coordinates(10))
+            });
+
+            session.Start();
+            Assert.That(session.State, Is.EqualTo(CityGmlImportState.Running));
+            Assert.That(session.Progress, Is.EqualTo(0));
+            Assert.That(session.Advance(), Is.True);
+            Assert.That(session.Completed, Is.EqualTo(1));
+            Assert.That(session.Root!.transform.childCount, Is.EqualTo(1));
+            Assert.That(session.Advance(), Is.True);
+            Assert.That(session.State, Is.EqualTo(CityGmlImportState.Completed));
+            Assert.That(session.Root.transform.childCount, Is.EqualTo(2));
+            Assert.That(session.Progress, Is.EqualTo(1));
+
+            createdObjects.Add(session.Root);
+            TrackBuildingAssets(session.Root);
+        }
+
+        [Test]
+        public void ProgressiveImportCancellationRemovesPartialObjects()
+        {
+            var session = new CityGmlUnityImportSession(new[]
+            {
+                Feature("first", "411", 2013, Coordinates()),
+                Feature("second", "411", 2013, Coordinates(10))
+            });
+            session.Start();
+            var root = session.Root!;
+            session.Advance();
+            var mesh = root.GetComponentInChildren<MeshFilter>().sharedMesh;
+            var material = root.GetComponentInChildren<MeshRenderer>().sharedMaterial;
+
+            session.Cancel();
+
+            Assert.That(session.State, Is.EqualTo(CityGmlImportState.Cancelled));
+            Assert.That(session.Root, Is.Null);
+            Assert.That(root == null, Is.True);
+            Assert.That(mesh == null, Is.True);
+            Assert.That(material == null, Is.True);
+            Assert.That(session.Error, Is.Null);
+        }
+
+        [Test]
+        public void ProgressiveImportFailureRollsBackEarlierBuildings()
+        {
+            var session = new CityGmlUnityImportSession(new[]
+            {
+                Feature("first", "411", 2013, Coordinates()),
+                FeatureWithInteriorRing()
+            });
+            session.Start();
+            var root = session.Root!;
+            Assert.That(session.Advance(), Is.True);
+
+            Assert.That(session.Advance(), Is.False);
+            Assert.That(session.State, Is.EqualTo(CityGmlImportState.Failed));
+            Assert.That(session.Error, Is.TypeOf<NotSupportedException>());
+            Assert.That(session.Root, Is.Null);
+            Assert.That(root == null, Is.True);
+        }
+
+        [Test]
+        public void ProgressiveImportRejectsAdvancingBeforeStart()
+        {
+            var session = new CityGmlUnityImportSession(new[]
+            {
+                Feature("first", "411", 2013, Coordinates())
+            });
+
+            Assert.Throws<InvalidOperationException>(() => session.Advance());
+            Assert.That(session.State, Is.EqualTo(CityGmlImportState.NotStarted));
+        }
+
         [TestCase(CityGmlLod.Lod0, 91)]
         [TestCase(CityGmlLod.Lod1, 91)]
         public void ImportsRealFixtureWhenConfigured(CityGmlLod lod, int expectedCount)
@@ -207,6 +286,36 @@ namespace Shion.CityGML.Unity.Tests
 
             var after = UnityEngine.Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             Assert.That(after.Length, Is.EqualTo(existing.Length));
+        }
+
+        [TestCase(CityGmlLod.Lod0)]
+        [TestCase(CityGmlLod.Lod1)]
+        public void ProgressiveRealFixtureImportCompletesAllBuildings(CityGmlLod lod)
+        {
+            var path = Environment.GetEnvironmentVariable("SHION_CITYGML_FIXTURE");
+            if (string.IsNullOrEmpty(path))
+            {
+                Assert.Ignore("Set SHION_CITYGML_FIXTURE to run the local fixture test.");
+                return;
+            }
+
+            IReadOnlyList<CityGmlBuildingFeature> buildings;
+            using (var stream = File.OpenRead(path))
+            {
+                buildings = new CityGmlBuildingReader().Read(stream, lod);
+            }
+            var session = new CityGmlUnityImportSession(buildings);
+            session.Start();
+            while (session.State == CityGmlImportState.Running)
+            {
+                session.Advance();
+            }
+
+            Assert.That(session.State, Is.EqualTo(CityGmlImportState.Completed));
+            Assert.That(session.Completed, Is.EqualTo(91));
+            Assert.That(session.Root!.transform.childCount, Is.EqualTo(91));
+            createdObjects.Add(session.Root);
+            TrackBuildingAssets(session.Root);
         }
 
         private void TrackBuildingAssets(GameObject root)

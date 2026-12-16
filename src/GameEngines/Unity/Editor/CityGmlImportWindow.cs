@@ -19,11 +19,23 @@ namespace Shion.CityGML.Editor
         private double minOrdinate2;
         private double maxOrdinate2;
         private string status = "Choose a local CityGML file and an LOD.";
+        private CityGmlUnityImportSession? importSession;
 
         [MenuItem("Window/Shion/CityGML Preview")]
         public static void Open()
         {
             GetWindow<CityGmlImportWindow>("CityGML Preview");
+        }
+
+        private void OnDisable()
+        {
+            EditorApplication.delayCall -= ContinueImport;
+            EditorUtility.ClearProgressBar();
+            if (importSession != null)
+            {
+                importSession.Cancel();
+                importSession = null;
+            }
         }
 
         private void OnGUI()
@@ -57,9 +69,12 @@ namespace Shion.CityGML.Editor
 
             using (new EditorGUI.DisabledScope(string.IsNullOrWhiteSpace(filePath)))
             {
-                if (GUILayout.Button("Import into Scene"))
+                using (new EditorGUI.DisabledScope(importSession != null))
                 {
-                    Import();
+                    if (GUILayout.Button("Import into Scene"))
+                    {
+                        Import();
+                    }
                 }
             }
 
@@ -78,10 +93,15 @@ namespace Shion.CityGML.Editor
                 CityGmlSourceBounds? range = useSourceRange
                     ? new CityGmlSourceBounds(minOrdinate1, maxOrdinate1, minOrdinate2, maxOrdinate2)
                     : null;
-                var root = CityGmlUnitySceneBuilder.Import(Path.GetFullPath(filePath), lod, range);
-                Undo.RegisterCreatedObjectUndo(root, "Import CityGML");
-                Selection.activeGameObject = root;
-                status = "Imported " + root.transform.childCount + " buildings from " + Path.GetFileName(filePath) + ".";
+                importSession = CityGmlUnitySceneBuilder.CreateImportSession(Path.GetFullPath(filePath), lod, range);
+                importSession.Start();
+                if (importSession.State == CityGmlImportState.Failed)
+                {
+                    FinishImport();
+                    return;
+                }
+                Undo.RegisterCreatedObjectUndo(importSession.Root!, "Import CityGML");
+                EditorApplication.delayCall += ContinueImport;
             }
             catch (Exception exception)
             {
@@ -89,6 +109,64 @@ namespace Shion.CityGML.Editor
                 Debug.LogError("CityGML import failed: " + exception);
                 EditorUtility.DisplayDialog("CityGML import failed", exception.Message, "OK");
             }
+        }
+
+        private void ContinueImport()
+        {
+            var session = importSession;
+            if (session == null)
+            {
+                return;
+            }
+
+            var cancelled = EditorUtility.DisplayCancelableProgressBar(
+                "CityGML import",
+                "Created " + session.Completed + " of " + session.Total + " buildings",
+                session.Progress);
+            if (cancelled)
+            {
+                session.Cancel();
+            }
+            else
+            {
+                session.Advance();
+            }
+
+            if (session.State == CityGmlImportState.Running)
+            {
+                EditorApplication.delayCall += ContinueImport;
+                Repaint();
+                return;
+            }
+            FinishImport();
+        }
+
+        private void FinishImport()
+        {
+            var session = importSession!;
+            EditorUtility.ClearProgressBar();
+            EditorApplication.delayCall -= ContinueImport;
+            importSession = null;
+            switch (session.State)
+            {
+                case CityGmlImportState.Completed:
+                    Selection.activeGameObject = session.Root;
+                    status = "Imported " + session.Completed + " buildings from " + Path.GetFileName(filePath) + ".";
+                    if (session.Warnings.Count > 0)
+                    {
+                        status += " Warning: " + string.Join(" ", session.Warnings);
+                    }
+                    break;
+                case CityGmlImportState.Cancelled:
+                    status = "Import cancelled. No partial CityGML scene objects were kept.";
+                    break;
+                case CityGmlImportState.Failed:
+                    status = "Import failed: " + session.Error?.Message;
+                    Debug.LogError("CityGML import failed: " + session.Error);
+                    EditorUtility.DisplayDialog("CityGML import failed", session.Error?.Message ?? "Unknown error.", "OK");
+                    break;
+            }
+            Repaint();
         }
     }
 }
