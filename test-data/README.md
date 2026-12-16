@@ -80,6 +80,12 @@ If no building matches, the import fails and creates no scene objects. The
 result preserves each selected building's source ID and attributes. Future
 work may add map, 3D-volume, polygon, and semantic selection.
 
+The Editor import creates one building per UI update and reports completed and
+total buildings. The cancel button or closing the import window rolls back the
+generated root, meshes, and material. A building conversion failure also
+removes every object created during that attempt. XML parsing still reads the
+whole file before progress begins.
+
 ## Reader limits
 
 The Reader supports a CityGML 2.0 `CityModel` with building members and one

@@ -59,6 +59,37 @@ namespace Shion.CityGML.Unity
             return Create(buildings, horizontalScale, parent);
         }
 
+        public static CityGmlUnityImportSession CreateImportSession(
+            string path,
+            CityGmlLod lod,
+            CityGmlSourceBounds? sourceBounds = null,
+            float horizontalScale = DefaultHorizontalScale)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                throw new ArgumentException("A CityGML path is required.", nameof(path));
+            }
+            if (!File.Exists(path))
+            {
+                throw new FileNotFoundException("The CityGML file was not found.", path);
+            }
+
+            IReadOnlyList<CityGmlBuildingFeature> buildings;
+            using (var stream = File.OpenRead(path))
+            {
+                buildings = new CityGmlBuildingReader().Read(stream, lod);
+            }
+            if (sourceBounds.HasValue)
+            {
+                buildings = CityGmlBuildingSelection.Select(buildings, lod, sourceBounds.Value);
+                if (buildings.Count == 0)
+                {
+                    throw new InvalidOperationException("No buildings match the selected source range.");
+                }
+            }
+            return new CityGmlUnityImportSession(buildings, horizontalScale);
+        }
+
         public static GameObject Create(
             IReadOnlyList<CityGmlBuildingFeature> buildings,
             float horizontalScale = DefaultHorizontalScale,
@@ -144,7 +175,7 @@ namespace Shion.CityGML.Unity
             }
         }
 
-        private static PreparedMesh PrepareMesh(
+        internal static PreparedMesh PrepareMesh(
             CityGmlBuildingFeature feature,
             CityGmlCoordinate origin,
             float horizontalScale)
@@ -333,7 +364,7 @@ namespace Shion.CityGML.Unity
             return !(hasNegative && hasPositive);
         }
 
-        private static Mesh CreateBuildingObject(Transform root, PreparedMesh prepared, Material material)
+        internal static Mesh CreateBuildingObject(Transform root, PreparedMesh prepared, Material material)
         {
             var buildingObject = new GameObject(prepared.Feature.FeatureId);
             buildingObject.transform.SetParent(root, false);
@@ -350,7 +381,7 @@ namespace Shion.CityGML.Unity
             return mesh;
         }
 
-        private static bool IsFinitePositive(float value)
+        internal static bool IsFinitePositive(float value)
         {
             return !float.IsNaN(value) && !float.IsInfinity(value) && value > 0f;
         }
@@ -360,7 +391,7 @@ namespace Shion.CityGML.Unity
             return !float.IsNaN(value) && !float.IsInfinity(value);
         }
 
-        private sealed class PreparedMesh
+        internal sealed class PreparedMesh
         {
             public PreparedMesh(CityGmlBuildingFeature feature, Vector3[] vertices, int[] triangles)
             {
