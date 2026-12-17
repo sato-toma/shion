@@ -18,6 +18,7 @@ namespace Shion.CityGML.Editor
         private double maxOrdinate1;
         private double minOrdinate2;
         private double maxOrdinate2;
+        private string assetExportFolder = "Assets/Generated/CityGML";
         private string status = "Choose a local CityGML file and an LOD.";
         private CityGmlUnityImportSession? importSession;
 
@@ -54,6 +55,7 @@ namespace Shion.CityGML.Editor
                 }
             }
             lod = (CityGmlLod)EditorGUILayout.EnumPopup("LOD", lod);
+            assetExportFolder = EditorGUILayout.TextField("Asset export folder", assetExportFolder);
             useSourceRange = EditorGUILayout.Toggle("Use source-coordinate range", useSourceRange);
             if (useSourceRange)
             {
@@ -152,6 +154,17 @@ namespace Shion.CityGML.Editor
                 case CityGmlImportState.Completed:
                     Selection.activeGameObject = session.Root;
                     status = "Imported " + session.Completed + " buildings from " + Path.GetFileName(filePath) + ".";
+                    try
+                    {
+                        var exported = CityGmlClusterAssetExporter.Export(session.Root!, assetExportFolder);
+                        status += " Assets saved to " + exported.Folder + " (" + exported.MeshCount + " meshes).";
+                    }
+                    catch (Exception exception)
+                    {
+                        status += " Asset export failed: " + exception.Message;
+                        Debug.LogError("CityGML asset export failed: " + exception);
+                        EditorUtility.DisplayDialog("CityGML asset export failed", exception.Message, "OK");
+                    }
                     if (session.Warnings.Count > 0)
                     {
                         status += " Warning: " + string.Join(" ", session.Warnings);

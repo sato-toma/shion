@@ -7,6 +7,7 @@ using System.Linq;
 using NUnit.Framework;
 using Shion.CityGML.Core;
 using Shion.CityGML.Reader;
+using UnityEditor;
 using UnityEngine;
 
 namespace Shion.CityGML.Unity.Tests
@@ -57,6 +58,7 @@ namespace Shion.CityGML.Unity.Tests
             Assert.That(mesh.vertices[2].z, Is.EqualTo(1000).Within(0.001));
             var material = building.GetComponent<MeshRenderer>().sharedMaterial;
             Assert.That(material, Is.Not.Null);
+            Assert.That(material.shader.name, Is.EqualTo(CityGmlUnityMaterialFactory.BuiltInStandardShader));
             Assert.That(material.doubleSidedGI, Is.True);
             var triangleNormal = Vector3.Cross(
                 mesh.vertices[mesh.triangles[1]] - mesh.vertices[mesh.triangles[0]],
@@ -316,6 +318,104 @@ namespace Shion.CityGML.Unity.Tests
             Assert.That(session.Root!.transform.childCount, Is.EqualTo(91));
             createdObjects.Add(session.Root);
             TrackBuildingAssets(session.Root);
+        }
+
+        [Test]
+        public void ClusterExporterCreatesPersistentPrefabAndSubAssets()
+        {
+            var root = CityGmlUnitySceneBuilder.Create(new[] { Feature("persistent", "411", 2013, Coordinates()) });
+            createdObjects.Add(root);
+            TrackBuildingAssets(root);
+            var folder = "Assets/Generated/ShionTests-" + Guid.NewGuid().ToString("N");
+
+            try
+            {
+                var result = CityGmlClusterAssetExporter.Export(root, folder);
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(result.PrefabPath);
+                var renderer = prefab.GetComponentInChildren<MeshRenderer>();
+                var filter = prefab.GetComponentInChildren<MeshFilter>();
+                var dependencies = AssetDatabase.GetDependencies(result.PrefabPath, true);
+
+                Assert.That(result.Folder, Is.EqualTo(folder));
+                Assert.That(result.MeshCount, Is.EqualTo(1));
+                Assert.That(prefab, Is.Not.Null);
+                Assert.That(prefab.GetComponentsInChildren<CityGmlBuildingMetadata>(true), Is.Empty);
+                Assert.That(filter.sharedMesh, Is.Not.Null);
+                Assert.That(renderer.sharedMaterial, Is.Not.Null);
+                Assert.That(renderer.sharedMaterial.shader.name, Is.EqualTo(
+                    CityGmlUnityMaterialFactory.BuiltInStandardShader));
+                Assert.That(dependencies, Does.Contain(AssetDatabase.GetAssetPath(filter.sharedMesh)));
+                Assert.That(dependencies, Does.Contain(AssetDatabase.GetAssetPath(renderer.sharedMaterial)));
+                Assert.That(AssetDatabase.GetAssetPath(prefab), Is.EqualTo(result.PrefabPath));
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(folder);
+                AssetDatabase.Refresh();
+            }
+        }
+
+        [Test]
+        public void ClusterExporterRollsBackFolderWhenBuildingMeshIsMissing()
+        {
+            var folder = "Assets/Generated/ShionRollback-" + Guid.NewGuid().ToString("N");
+            var root = new GameObject("Incomplete");
+            var child = new GameObject("Missing mesh");
+            child.transform.SetParent(root.transform);
+            child.AddComponent<MeshFilter>();
+            child.AddComponent<MeshRenderer>();
+
+            try
+            {
+                Assert.Throws<InvalidOperationException>(
+                    () => CityGmlClusterAssetExporter.Export(root, folder));
+                Assert.That(AssetDatabase.IsValidFolder(folder), Is.False);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                AssetDatabase.DeleteAsset(folder);
+                AssetDatabase.Refresh();
+            }
+        }
+
+        [TestCase("")]
+        [TestCase("Other/CityGML")]
+        [TestCase("../Outside")]
+        public void ClusterExporterRejectsNonAssetFolders(string folder)
+        {
+            var root = new GameObject("Invalid export");
+            try
+            {
+                Assert.Throws<ArgumentException>(
+                    () => CityGmlClusterAssetExporter.Export(root, folder));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void ClusterValidationPrefabsKeepPersistentLodReferences()
+        {
+            var paths = new[]
+            {
+                "Assets/CityGMLClusterValidation/Lod0/CityGML_LOD_Lod0_Assets.prefab",
+                "Assets/CityGMLClusterValidation/Lod1/CityGML_LOD_Lod1_Assets.prefab"
+            };
+            foreach (var path in paths)
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                Assert.That(prefab, Is.Not.Null);
+                var filter = prefab.GetComponentInChildren<MeshFilter>();
+                var renderer = prefab.GetComponentInChildren<MeshRenderer>();
+                Assert.That(AssetDatabase.GetAssetPath(filter.sharedMesh), Does.StartWith("Assets/"));
+                Assert.That(AssetDatabase.GetAssetPath(renderer.sharedMaterial), Does.StartWith("Assets/"));
+                Assert.That(renderer.sharedMaterial.shader.name, Is.EqualTo(
+                    CityGmlUnityMaterialFactory.BuiltInStandardShader));
+                Assert.That(prefab.GetComponentsInChildren<CityGmlBuildingMetadata>(true), Is.Empty);
+            }
         }
 
         private void TrackBuildingAssets(GameObject root)

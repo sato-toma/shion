@@ -139,17 +139,7 @@ namespace Shion.CityGML.Unity
                 {
                     root.transform.SetParent(parent, false);
                 }
-                var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-                if (shader == null)
-                {
-                    throw new InvalidOperationException("No Unity rendering shader is available.");
-                }
-                material = new Material(shader) { name = "CityGML Preview" };
-                if (material.HasProperty("_Cull"))
-                {
-                    material.SetFloat("_Cull", 0f);
-                }
-                material.doubleSidedGI = true;
+                material = CityGmlUnityMaterialFactory.CreatePreviewMaterial();
 
                 for (var index = 0; index < prepared.Count; index++)
                 {

@@ -93,22 +93,7 @@ namespace Shion.CityGML.Unity
             try
             {
                 Root = new GameObject("CityGML LOD " + buildings[0].Lod);
-                var shader = Shader.Find("Universal Render Pipeline/Lit");
-                if (shader != null)
-                {
-                    warnings.Add("The URP Lit shader is not supported by Cluster; use a Built-in-compatible shader before export.");
-                }
-                shader = shader ?? Shader.Find("Standard");
-                if (shader == null)
-                {
-                    throw new InvalidOperationException("No Unity rendering shader is available.");
-                }
-                material = new Material(shader) { name = "CityGML Preview" };
-                if (material.HasProperty("_Cull"))
-                {
-                    material.SetFloat("_Cull", 0f);
-                }
-                material.doubleSidedGI = true;
+                material = CityGmlUnityMaterialFactory.CreatePreviewMaterial();
                 State = CityGmlImportState.Running;
             }
             catch (Exception exception)
