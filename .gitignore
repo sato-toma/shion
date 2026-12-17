@@ -8,6 +8,8 @@
 /tests/UnityProject/[Uu]ser[Ss]ettings/
 /tests/UnityProject/TestResults.xml
 /tests/UnityProject/Unity.log
+/tests/UnityProject/Assets/Generated/
+/tests/UnityProject/ProjectSettings/PackageManagerSettings.asset
 /tests/Core.Tests/bin/
 /tests/Core.Tests/obj/
 /tests/Core.Tests/Build/bin/

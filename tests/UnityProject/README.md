@@ -36,6 +36,53 @@ completed and total buildings and can cancel the operation. Cancellation or a
 building failure removes the generated root, meshes, and material instead of
 leaving a partial import that looks complete.
 
+## Export Cluster-compatible assets
+
+After a successful import, the Preview window also saves a persistent prefab,
+one persistent mesh per building, and one Built-in Standard material under
+**Asset export folder**. The default is `Assets/Generated/CityGML`. Existing
+folders are not overwritten; a numeric suffix is selected.
+
+The output is intended to be copied with its `.meta` files into a Cluster
+Creator Kit 3.4.0 project that uses the Built-in Render Pipeline. Future URP
+support needs a separate material mapping; no URP/HDRP package is required.
+Shion-specific MonoBehaviour metadata is removed from the portable prefab to
+avoid missing-script references when the Shion package is not installed in the
+Cluster project. Building names still contain the source feature IDs.
+Texture compression is not performed by this export. When texture assets are
+added later, source images and their Unity importer settings are the portable
+input, while Unity's target-specific build settings produce compressed output.
+
+For command-line export:
+
+```powershell
+$env:SHION_CITYGML_FIXTURE = (Resolve-Path ".local\test-data\citygml\50352795_bldg_6697_op.gml").Path
+$env:SHION_CITYGML_EXPORT_FOLDER = "Assets/Generated/ClusterValidation"
+$env:SHION_CITYGML_LOD = "Lod1"
+$env:SHION_CITYGML_BUILDING_LIMIT = "1"
+& "<Unity Editor install path>\Editor\Unity.exe" -batchmode -nographics `
+  -projectPath (Resolve-Path "tests\UnityProject") `
+  -executeMethod Shion.CityGML.Unity.CityGmlClusterExportCommand.ExportFixture
+```
+
+Before using the copied prefab in Cluster, verify:
+
+1. `GraphicsSettings.m_CustomRenderPipeline` is unset and the project uses
+   Built-in Standard materials.
+2. The prefab's MeshFilter and MeshRenderer references point to copied project
+   assets, not scene-only objects.
+3. The CCK VenueValidator and the Cluster scenegraph/WorldUploadValidator pass
+   after the prefab is added to a scene with SpawnPoint and DespawnHeight.
+4. Build each intended Cluster target separately. Do not report untested OS or
+   graphics targets as supported.
+
+The committed validation scene is
+`Assets/CityGMLClusterValidation/ShionClusterValidation.unity`. It contains one
+fixture building as LOD0 and the same building as LOD1 with persistent Mesh,
+Material, and Prefab references. The portable Prefabs do not contain
+Shion-specific MonoBehaviour components, so the Cluster project does not need
+to install the Shion package to load the scene.
+
 To select a subset, turn on **Use source-coordinate range** and enter inclusive
 minimum/maximum values for source ordinates 1 and 2. Whole buildings are
 included when their selected-LOD bounds intersect the range. The coordinates
