@@ -39,10 +39,6 @@ namespace Shion.CityGML.Unity
             {
                 throw new ArgumentException("An asset folder is required.", nameof(assetFolder));
             }
-            if (!assetFolder.StartsWith("Assets", StringComparison.Ordinal))
-            {
-                throw new ArgumentException("The export folder must be inside Assets.", nameof(assetFolder));
-            }
 
             var folder = NormalizeFolder(assetFolder);
             if (AssetDatabase.IsValidFolder(folder) || AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(folder) != null)
@@ -57,7 +53,7 @@ namespace Shion.CityGML.Unity
                 exportRoot = UnityEngine.Object.Instantiate(sourceRoot);
                 exportRoot.name = sourceRoot.name + " Assets";
                 StripShionSpecificComponents(exportRoot);
-                var materialPath = folder + "/CityGMLPreview.mat";
+                var materialPath = CombineAssetPath(folder, "CityGMLPreview.mat");
                 var material = CreateBuiltInMaterial();
                 AssetDatabase.CreateAsset(material, materialPath);
                 createdAssets.Add(materialPath);
@@ -73,7 +69,7 @@ namespace Shion.CityGML.Unity
                     }
 
                     var meshName = SafeName(index + "-" + filter.transform.name) + ".asset";
-                    var meshPath = folder + "/" + meshName;
+                    var meshPath = CombineAssetPath(folder, meshName);
                     var mesh = UnityEngine.Object.Instantiate(filter.sharedMesh);
                     mesh.name = Path.GetFileNameWithoutExtension(meshName);
                     AssetDatabase.CreateAsset(mesh, meshPath);
@@ -89,7 +85,7 @@ namespace Shion.CityGML.Unity
 
                 AssetDatabase.SaveAssets();
                 AssetDatabase.Refresh();
-                var prefabPath = folder + "/" + SafeName(exportRoot.name) + ".prefab";
+                var prefabPath = CombineAssetPath(folder, SafeName(exportRoot.name) + ".prefab");
                 createdAssets.Add(prefabPath);
                 var prefab = PrefabUtility.SaveAsPrefabAsset(exportRoot, prefabPath);
                 if (prefab == null)
@@ -130,7 +126,41 @@ namespace Shion.CityGML.Unity
 
         private static string NormalizeFolder(string folder)
         {
-            return folder.Replace('\\', '/').TrimEnd('/');
+            var normalizedInput = folder.Replace(
+                Path.AltDirectorySeparatorChar,
+                Path.DirectorySeparatorChar);
+            if (Path.IsPathRooted(normalizedInput))
+            {
+                throw new ArgumentException("The export folder must be a project-relative Assets path.", nameof(folder));
+            }
+
+            var dataPath = Path.GetFullPath(Application.dataPath);
+            var segments = normalizedInput.Split(
+                new[] { Path.DirectorySeparatorChar },
+                StringSplitOptions.RemoveEmptyEntries);
+            if (segments.Length == 0
+                || !string.Equals(segments[0], "Assets", StringComparison.Ordinal))
+            {
+                throw new ArgumentException("The export folder must be inside Assets.", nameof(folder));
+            }
+
+            var relativeUnderAssets = normalizedInput.Substring("Assets".Length).TrimStart(
+                Path.DirectorySeparatorChar,
+                Path.AltDirectorySeparatorChar);
+            var fullPath = string.IsNullOrEmpty(relativeUnderAssets)
+                ? dataPath
+                : Path.GetFullPath(Path.Combine(dataPath, relativeUnderAssets));
+            var relativePath = Path.GetRelativePath(dataPath, fullPath);
+            if (Path.IsPathRooted(relativePath)
+                || relativePath == ".."
+                || relativePath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            {
+                throw new ArgumentException("The export folder must remain inside Assets.", nameof(folder));
+            }
+
+            return relativePath == "."
+                ? "Assets"
+                : CombineAssetPath("Assets", relativePath);
         }
 
         private static string NextAvailableFolder(string folder)
@@ -149,23 +179,28 @@ namespace Shion.CityGML.Unity
 
         private static List<string> CreateFolderTree(string folder)
         {
-            var parts = folder.Split('/');
-            if (parts[0] != "Assets")
+            var relativeFolder = Path.GetRelativePath("Assets", folder);
+            if (relativeFolder == "." || Path.IsPathRooted(relativeFolder)
+                || relativeFolder == ".."
+                || relativeFolder.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
             {
                 throw new ArgumentException("The export folder must be inside Assets.", nameof(folder));
             }
+            var parts = relativeFolder.Split(
+                new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar },
+                StringSplitOptions.RemoveEmptyEntries);
 
             var created = new List<string>();
             try
             {
                 var current = "Assets";
-                for (var index = 1; index < parts.Length; index++)
+                for (var index = 0; index < parts.Length; index++)
                 {
-                    if (string.IsNullOrWhiteSpace(parts[index]) || parts[index] == "." || parts[index] == "..")
+                    if (string.IsNullOrWhiteSpace(parts[index]))
                     {
                         throw new ArgumentException("The export folder must use normal child folder names.", nameof(folder));
                     }
-                    var next = current + "/" + parts[index];
+                    var next = CombineAssetPath(current, parts[index]);
                     if (!AssetDatabase.IsValidFolder(next))
                     {
                         var guid = AssetDatabase.CreateFolder(current, parts[index]);
@@ -187,6 +222,14 @@ namespace Shion.CityGML.Unity
                 }
                 throw;
             }
+        }
+
+        private static string CombineAssetPath(params string[] parts)
+        {
+            var combined = Path.Combine(parts);
+            return Path.DirectorySeparatorChar == '/'
+                ? combined
+                : combined.Replace(Path.DirectorySeparatorChar, '/');
         }
 
         private static string SafeName(string value)

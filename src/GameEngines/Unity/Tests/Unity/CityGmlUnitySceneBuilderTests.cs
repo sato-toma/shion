@@ -382,6 +382,8 @@ namespace Shion.CityGML.Unity.Tests
         [TestCase("")]
         [TestCase("Other/CityGML")]
         [TestCase("../Outside")]
+        [TestCase("Assets2/CityGML")]
+        [TestCase("Assets/../../Outside")]
         public void ClusterExporterRejectsNonAssetFolders(string folder)
         {
             var root = new GameObject("Invalid export");
@@ -393,6 +395,29 @@ namespace Shion.CityGML.Unity.Tests
             finally
             {
                 UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void ClusterExporterNormalizesAssetFolderSeparatorsAndDotSegments()
+        {
+            var root = CityGmlUnitySceneBuilder.Create(new[] { Feature("normalized", "411", 2013, Coordinates()) });
+            createdObjects.Add(root);
+            TrackBuildingAssets(root);
+            var suffix = Guid.NewGuid().ToString("N");
+            var requested = "Assets\\Generated\\" + suffix + "\\nested\\..\\Cluster";
+            var expected = "Assets/Generated/" + suffix + "/Cluster";
+
+            try
+            {
+                var result = CityGmlClusterAssetExporter.Export(root, requested);
+                Assert.That(result.Folder, Is.EqualTo(expected));
+                Assert.That(result.PrefabPath, Does.StartWith(expected + "/"));
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset("Assets/Generated/" + suffix);
+                AssetDatabase.Refresh();
             }
         }
 
