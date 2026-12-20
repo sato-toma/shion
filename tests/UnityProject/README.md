@@ -83,6 +83,28 @@ Material, and Prefab references. The portable Prefabs do not contain
 Shion-specific MonoBehaviour components, so the Cluster project does not need
 to install the Shion package to load the scene.
 
+The test project also installs Cluster Creator Kit `3.4.0` and keeps the
+scene's Cluster-specific setup:
+
+- Linear color space and the Built-in Render Pipeline.
+- One Entrance `SpawnPoint`.
+- One `DespawnHeight`.
+- A walkable floor with a MeshCollider.
+- Directional lighting.
+- The validation scene registered in Build Settings.
+- CCK collision layers and scripting defines.
+
+To recreate and validate that setup after changing the scene:
+
+```powershell
+& "<Unity Editor install path>\Editor\Unity.exe" -batchmode -nographics `
+  -projectPath (Resolve-Path "tests\UnityProject") `
+  -executeMethod ConfigureClusterValidationScene.Configure
+```
+
+The command opens the validation scene, applies missing Cluster components,
+saves the scene, updates Build Settings, and runs CCK `VenueValidator`.
+
 To select a subset, turn on **Use source-coordinate range** and enter inclusive
 minimum/maximum values for source ordinates 1 and 2. Whole buildings are
 included when their selected-LOD bounds intersect the range. The coordinates

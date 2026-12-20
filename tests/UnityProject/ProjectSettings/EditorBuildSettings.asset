@@ -4,6 +4,9 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/CityGMLClusterValidation/ShionClusterValidation.unity
+    guid: b1467301a693c3d41a1593fecc1402f3
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0
