@@ -4,7 +4,8 @@
   "references": [
     "Shion.CityGML.Core",
     "Shion.CityGML.Reader",
-    "Shion.CityGML.Unity"
+    "Shion.CityGML.Unity",
+    "Shion.CityGML.Editor"
   ],
   "includePlatforms": [
     "Editor"

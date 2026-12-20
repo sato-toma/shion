@@ -3,6 +3,7 @@
   "rootNamespace": "Shion.CityGML.Editor",
   "references": [
     "Shion.CityGML.Core",
+    "Shion.CityGML.Reader",
     "Shion.CityGML.Unity"
   ],
   "includePlatforms": [
