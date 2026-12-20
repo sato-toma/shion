@@ -48,7 +48,12 @@ The Unity-independent Core API tests can run without the Unity Editor or a Unity
 dotnet test tests/Core.Tests/Shion.CityGML.Core.Tests.csproj --configuration Release
 ```
 
-The standalone .NET projects target `net10.0` and use the .NET 10 LTS SDK. Unity compiles the shared Core source directly through its assembly definition; the standalone project does not define Unity's API compatibility level. GitHub Actions runs the API tests on pull requests and pushes to `main`, and verifies workflow dependencies against `.github/workflows/actions.lock`.
+The standalone .NET projects target `net10.0` and use the .NET 10 LTS SDK. Unity compiles the shared Core source directly through its assembly definition; the standalone project does not define Unity's API compatibility level. GitHub Actions runs the API tests on `ubuntu-latest` and `windows-latest` for
+pull requests and pushes to `main`, then verifies workflow dependencies against
+`.github/workflows/actions.lock`. GitHub-hosted Windows is a server runner, not
+a Windows client desktop. A manual workflow run can opt into `macos-latest` to
+check Apple-host `.NET` behavior without paying for macOS minutes on every PR.
+This optional run is not an iOS simulator/device or Xcode test.
 
 When adding or changing workflow actions, install and run the lock tool, then commit the updated lockfile:
 
